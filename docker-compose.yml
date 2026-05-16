@@ -1,0 +1,44 @@
+services:
+  db:
+    image: mariadb:11.3.2
+    container_name: shareway-db-2.0
+    environment:
+      MYSQL_DATABASE: shareway
+      MYSQL_USER: shareway_user
+      MYSQL_PASSWORD: shareway_password
+      MYSQL_ROOT_PASSWORD: rootpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - shareway_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  config-server:
+    build: ./ShareWayConfigServer
+    container_name: shareway-config-server
+    ports:
+      - "8888:8888"
+
+  api:
+    build: ./ShareWay2.0/shareway-backend
+    container_name: shareway-api
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      config-server:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      SPRING_DATASOURCE_URL: jdbc:mariadb://db:3306/shareway
+      SPRING_DATASOURCE_USERNAME: shareway_user
+      SPRING_DATASOURCE_PASSWORD: shareway_password
+
+volumes:
+  shareway_data:
